@@ -22,7 +22,7 @@
 
 <a href="https://github.com/BurakErdemci/gamachine"><img src="assets/gamachine-loop.webp" width="100%" alt="Gamachine v4 trailer loop: a prompt becomes a Unity scene, then a playable game"></a>
 
-<p align="center"><a href="https://github.com/BurakErdemci/gamachine"><b>Gamachine</b></a> &nbsp;·&nbsp; <a href="https://github.com/BurakErdemci/gamachine/releases/latest">latest release (v3.2.0)</a> &nbsp;·&nbsp; v4 in development &nbsp;·&nbsp; MIT</p>
+<p align="center"><a href="https://github.com/BurakErdemci/gamachine"><b>Gamachine</b></a> &nbsp;·&nbsp; <a href="https://github.com/BurakErdemci/gamachine/releases/latest">latest release (v4.0.0)</a> &nbsp;·&nbsp; MIT</p>
 
 <br>
 
