@@ -314,7 +314,7 @@ def write(folder, theme, still=''):
 def html():
     def pic(name, alt, extra='', align='absbottom'):     # on a width in between, keys of two heights share a line
         p = f'assets/keys/{name}'
-        return (f'<picture><source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="{p}-dark.svg#still"><source media="(prefers-reduced-motion: reduce)" srcset="{p}-light.svg#still">'
+        return (f'<picture>'
                 f'<source media="(prefers-color-scheme: dark)" srcset="{p}-dark.svg"><img src="{p}-light.svg" {extra}align="{align}" alt="{alt}"></picture>')
     full = 'width="100%" '
     keys = ''.join((f'<a href="{k.link}">{pic(k.name, k.alt)}</a>' if k.link else pic(k.name, k.alt)) for row in KEYS for k in row)

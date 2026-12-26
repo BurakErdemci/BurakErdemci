@@ -11,7 +11,7 @@ import key, keyboard, skyline, worlds
 from worlds import BIRDS, BOOK, BOSS, CITY, DESK, END, HARE, MERGE, SABAH, SITE, WRONG
 
 ROOT = Path(__file__).resolve().parents[1]
-# README.md asks for name.svg#still when the visitor wants less motion; not every browser tells a picture so itself.
+# name.svg#still is a frame without motion. README.md does not ask for it: with a fixed theme GitHub rewrites every <source> that names a colour scheme, and the still one then wins.
 STILL = 'svg:target *{animation:none!important}'
 # Pictures are cut where only still things cross, 20 above the torn floors, so none has to carry the world below it.
 WRONG, MERGE, SABAH, BOSS, HARE, BIRDS, DESK = (y - 20 for y in (WRONG, MERGE, SABAH, BOSS, HARE, BIRDS, DESK))
