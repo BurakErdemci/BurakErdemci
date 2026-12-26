@@ -1,0 +1,46 @@
+name: Light the city
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: profile-city
+jobs:
+  calendar:
+    if: github.repository_owner == 'BurakErdemci'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Read the public contribution calendar
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api graphql -f query='query {
+            user(login: "BurakErdemci") {
+              contributionsCollection {
+                contributionCalendar {
+                  totalContributions
+                  weeks { contributionDays { date contributionCount contributionLevel } }
+                }
+              }
+            }
+          }' > data/contributions.json
+          python3 tools/build.py
+      - name: Keep the snapshot and the pictures together
+        run: |
+          git add data/contributions.json assets
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            # Each night replaces the night before, or the pictures would add some 400 MB of history a year.
+            if [ "$(git log -1 --format=%an)" = "github-actions[bot]" ]; then
+              git commit --amend --no-edit --date=now
+              git push --force-with-lease
+            else
+              git commit -m "Refresh the contribution skyline"
+              git push
+            fi
+          fi

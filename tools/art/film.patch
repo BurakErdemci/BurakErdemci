@@ -1,0 +1,74 @@
+Applies to the opening film at commit 00482fd. Copy the film first; never patch the original.
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -42,7 +42,7 @@
+ env.lite = query.get('quality') ? low : innerWidth / innerHeight < 0.9 && innerWidth < 700
+ 
+ const canvas = document.querySelector<HTMLCanvasElement>('#film')!
+-const r = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' })
++const r = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
+ r.outputColorSpace = THREE.LinearSRGBColorSpace
+ r.autoClear = false
+ r.info.autoReset = false
+@@ -213,6 +213,8 @@
+  * it plays on by itself.
+  */
+ function play(q: number) {
++  const vt = (window as unknown as { __vt?: number }).__vt
++  if (vt !== undefined) { film.video.pause(); if (Math.abs(film.video.currentTime - vt) > 0.02 && !film.video.seeking) film.video.currentTime = vt; return }
+   const v = film.video, want = q < 0.6 || q > 1.05 ? 'off' : q < CLIP.t0 + CLIP.len * CLIP.per ? 'scrub' : 'live'
+   if (want !== 'off' && v.preload !== 'auto') v.preload = 'auto'
+   if (calm) { if (q > 0.6 && !v.seeking && Math.abs(v.currentTime - 4.75) > 0.05 && v.readyState > 0) v.currentTime = 4.75; return }
+@@ -274,6 +276,7 @@
+ const slow: number[] = []
+ let last = 0
+ function tick(now: number) {
++  if (query.has('hold')) return
+   requestAnimationFrame(tick)
+   const dt = last ? (now - last) / 1000 : 0.016
+   if (last) { frames.push(now - last); if (now - last > 20 && slow.length < 400) slow.push(+p.toFixed(3)); if (frames.length > 6000) frames.shift() }
+@@ -336,6 +339,24 @@
+   api.ready = true
+ }
+ const api = {
++  names: (q: number) => { render(q, 0); return scene.children.map((c, i) => `${i}:${c.name || c.type}${c.visible ? '+' : '-'}`) },
++  /** One transparent layer of the set at q, from a camera of its own. */
++  layer: (o: { q: number; t?: number; pos: number[]; look: number[]; fov: number; w: number; h: number; dpr?: number; keep?: string; drop?: string; roll?: number; shift?: number; him?: boolean; red?: boolean; show?: string; rel?: boolean; only?: boolean; nokarts?: boolean; hisgone?: boolean }) => {
++    W = o.w; H = o.h; r.setPixelRatio(o.dpr ?? 2); r.setSize(W, H, false); U.uRes.value.set(canvas.width, canvas.height); U.uDpr.value = r.getPixelRatio()
++    time = o.t ?? 2; render(o.q, 0)
++    if (o.rel) { const k = pop!.kart.position; for (let i = 0; i < 3; i++) { o.pos[i] += k.getComponent(i); o.look[i] += k.getComponent(i) } }
++    cam.fov = o.fov; cam.aspect = W / H; cam.near = 0.5; cam.far = 4000; cam.position.set(...(o.pos as [number, number, number])); cam.up.set(0, 1, 0); cam.lookAt(...(o.look as [number, number, number])); if (o.roll) cam.rotateZ(o.roll)
++    cam.updateProjectionMatrix(); if (o.shift) cam.projectionMatrix.elements[9] += o.shift; cam.updateMatrixWorld(true)
++    pop?.update(o.q, time, 0); source?.update(o.q, time, cam, false); runner(o.q, time, cam, 0, canvas.height, o.dpr ?? 2)
++    const k = o.keep ? new RegExp(o.keep) : null, d = o.drop ? new RegExp(o.drop) : null, sh = o.show ? new RegExp(o.show) : null
++    scene.children.forEach((c, i) => { const n = `${i}:${c.name || c.type}`; if (sh?.test(n)) c.visible = true; if (k && !k.test(n)) c.visible = false; if (d?.test(n)) c.visible = false })
++    if (!o.him) figure.visible = false
++    scene.traverse((n) => { if (n.name === 'phonebox') n.visible = false })
++    if (o.nokarts || o.hisgone) for (const c of pop!.kart.parent!.children) if (c.type === 'Group' && c.name !== 'phonebox' && (o.nokarts || c === pop!.kart)) c.visible = false
++    if (o.only) for (const c of pop!.kart.parent!.children) if (c !== pop!.kart) c.visible = false
++    r.setClearColor(HEX.red, o.red ? 1 : 0); r.clear(true, true, true); r.render(scene, cam)
++    return canvas.toDataURL('image/png')
++  },
+   sets: () => chunks.map((c) => [c.name, c.fillGeo.attributes.position.count / 3, c.lineGeo.instanceCount]),
+   ready: false, errors, END, districts: DISTRICTS, load: async () => { for (const d of LATER) await fetchDistrict(d) }, setProgress: (v: number) => { free = null; scroll.set(v) },
+   cam: (k: Partial<Key>) => { free = k },
+--- a/src/districts/popup/build.ts
++++ b/src/districts/popup/build.ts
+@@ -383,7 +383,7 @@
+       gl_FragColor = vec4(mix(vec3(0.0392), c, uHas), 1.0 - uXray); }`,
+   }))
+   screen.rotation.y = -Math.PI / 2; screen.frustumCulled = false; screen.renderOrder = 4
+-  const screenBox = new THREE.Group(); screenBox.add(screen); extra.add(screenBox)
++  const screenBox = new THREE.Group(); screenBox.name = 'phonebox'; screenBox.add(screen); extra.add(screenBox)
+   ;[body.group, screenBox].forEach((g) => g.position.set(...toWorld(PHONE.x, PHONE.y, PHONE.z)))
+ 
+   const put = (k: Kart, q: V3, heading: number, pitch: number, roll: number, spin: number) => {
+@@ -417,7 +417,7 @@
+ 
+       // Out of the tunnel in one line: three take the ramp, five stay and race for as long as you look.
+       const race = smooth(span(p, 1.232, 1.246)) * (1 - smooth(span(p, T.leap - 0.004, T.leap + 0.006))), t0 = T.pack + 0.0165
+-      lap += Math.min(dt, 0.05) * 0.62 * race
++      lap = (window as unknown as { __lap?: number }).__lap ?? lap
+       runners.forEach((n, i) => {
+         const k = karts[n], q = Math.min(p, 1.232) - (t0 + (i * PACK.gap) / PACK.v), s = PACK.s0 + PACK.v * Math.max(0, q) + lap + 0.05 * race * Math.sin(time * 0.7 + i * 2.1), lane = [-1.4, 1.2, -0.5, 1.5, -1.1][i] * smooth(clamp(q * 90))
+         k.group.visible = q > 0 && p < GONE
